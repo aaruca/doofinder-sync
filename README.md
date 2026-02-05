@@ -101,7 +101,6 @@ Yes, the plugin is designed with filter hooks in mind (though not explicitly add
 ## Upgrade Notice
 
 = 2.4.0 =
-Se añade la auto-actualización desde GitHub. Configura los defines `DSYNC_GITHUB_OWNER`, `DSYNC_GITHUB_REPO`, `DSYNC_GITHUB_BRANCH` (y opcionalmente `DSYNC_GITHUB_TOKEN`) si necesitas apuntar a otra cuenta o rama.
-
+Auto-updating from GitHub is added. Configure the constants DSYNC_GITHUB_OWNER, DSYNC_GITHUB_REPO, DSYNC_GITHUB_BRANCH (and optionally DSYNC_GITHUB_TOKEN) if you need to point to another account or branch.
 = 2.0.0 =
 This is a major feature update. Please update your Doofinder product feed mappings to include the new `pewc_has_extra_fields` if you wish to use this new data.
