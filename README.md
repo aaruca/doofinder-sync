@@ -85,8 +85,7 @@ Yes, the plugin is designed with filter hooks in mind (though not explicitly add
 
 = 2.4.0 =
 
-- New: Auto-actualizaciones desde GitHub (rama configurable, token opcional). El plugin renombra la carpeta descargada para que el upgrader de WordPress la acepte sin pasos manuales.
-- Bump de versión y metadatos.
+- New: Auto-updates from GitHub (configurable branch, optional token). The plugin renames the downloaded folder so that the WordPress upgrader accepts it without manual steps.
 
 = 2.0.0 =
 
