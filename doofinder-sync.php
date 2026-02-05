@@ -1,21 +1,22 @@
 <?php
+
 /**
  * Plugin Name: Doofinder Sync
  * Description: Dynamically injects product meta for Doofinder and provides a debug interface.
- * Version: 2.4.0
+ * Version: 2.4.1
  * Author: Ale Aruca, Muhammad Adeel
  * License: GPLv2 or later
  * License URI: http://www.gnu.org/licenses/gpl-2.0.html
  */
 
-if ( ! defined( 'ABSPATH' ) ) {
+if (! defined('ABSPATH')) {
     exit;
 }
 
 // Define the prefix used for functions and constants
-define( 'DSYNC_PREFIX', 'dsync_' );
-define( 'DSYNC_PLUGIN_BASENAME', plugin_basename(__FILE__) );
-define( 'DSYNC_PLUGIN_SLUG', dirname(DSYNC_PLUGIN_BASENAME) );
+define('DSYNC_PREFIX', 'dsync_');
+define('DSYNC_PLUGIN_BASENAME', plugin_basename(__FILE__));
+define('DSYNC_PLUGIN_SLUG', dirname(DSYNC_PLUGIN_BASENAME));
 
 // GitHub updater configuration (override via wp-config.php if needed)
 if (!defined('DSYNC_GITHUB_OWNER')) {
@@ -270,12 +271,12 @@ function dsync_dynamic_meta_config() {
         '_manufacturer_slugs' => ['cb' => DSYNC_PREFIX . 'get_manufacturer_slugs_for_product'],
         '_discount_codes'     => ['cb' => DSYNC_PREFIX . 'get_discount_price_for_product'],
         '_pewc_has_extra_fields' => ['cb' => 'pewc_has_extra_fields'],
-        '_product_class'      => ['cb' => DSYNC_PREFIX . 'get_product_class_for_product'], 
+        '_product_class'      => ['cb' => DSYNC_PREFIX . 'get_product_class_for_product'],
     ];
 }
 
 // Filter to prevent escaping of forward slashes in JSON responses (e.g., in REST API)
-add_filter('wp_json_encode_options', function() {
+add_filter('wp_json_encode_options', function () {
     return JSON_UNESCAPED_SLASHES;
 });
 
@@ -288,18 +289,18 @@ function dsync_add_dynamic_meta_to_rest($response, $product, $request) {
     if (! $product instanceof WC_Product) {
         return $response;
     }
-    
+
     $product_id = $product->get_id();
     foreach (dsync_dynamic_meta_config() as $meta_key => $opts) {
         // Compute and inject the dynamic meta value
         $response->data[$meta_key] = dsync_get_dynamic_meta_value($product_id, $opts);
     }
-    
+
     // Set 'on_sale' flag to true if a discount price was calculated
     if (!empty($response->data['_discount_codes'])) {
         $response->data['on_sale'] = true;
     }
-    
+
     return $response;
 }
 
@@ -362,7 +363,7 @@ function dsync_get_taxonomy_slugs($product_id, $tax, $hier = false) {
     if (empty($unique_paths)) {
         return '';
     }
-    
+
     $processed_paths = [];
     foreach ($unique_paths as $current_path) {
         if ($hier) {
@@ -417,7 +418,7 @@ function dsync_get_manufacturer_slugs_for_product($product_id) {
         }
         return implode(' ', array_unique($slugs));
     }
-    
+
     // Fallback 2: Check for a dedicated 'manufacturer' taxonomy (legacy/alternative setups).
     $terms = get_the_terms($product_id, 'manufacturer');
     if ($terms && !is_wp_error($terms)) {
@@ -427,7 +428,7 @@ function dsync_get_manufacturer_slugs_for_product($product_id) {
         }
         return implode(' ', array_unique($slugs));
     }
-    
+
     $product = wc_get_product($product_id);
     if ($product) {
         // Fallback 3: Get attribute value from 'pa_manufacturer' (when used as free text/non-taxonomy).
@@ -436,19 +437,19 @@ function dsync_get_manufacturer_slugs_for_product($product_id) {
         if (!empty($val)) {
             // Decode HTML entities (e.g., &amp;)
             $val = html_entity_decode($val, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            
+
             // Replace problem characters with hyphens before sanitization
             $val = str_replace(['/', ',', '&', '  '], ['-', '-', '-', ' '], $val);
-            
+
             // Sanitize to create the slug
             $slug = sanitize_title($val);
-            
+
             // Clean up multiple consecutive hyphens
             $slug = preg_replace('/-+/', '-', $slug);
-            
+
             return trim($slug, '-');
         }
-        
+
         // Fallback 4: Try with other common attribute names
         $attr_names = ['manufacturer', 'Manufacturer', 'MANUFACTURER'];
         foreach ($attr_names as $attr) {
@@ -461,7 +462,7 @@ function dsync_get_manufacturer_slugs_for_product($product_id) {
                 return trim($slug, '-');
             }
         }
-        
+
         // Fallback 5: Try with custom field 'Manufacturer'
         $cf = get_post_meta($product_id, 'Manufacturer', true);
         if (!empty($cf)) {
@@ -502,7 +503,7 @@ function dsync_get_discount_price_for_product($product_id) {
                 // Also ensure it's lower than the regular price
                 if ($plugin_calculated_discounted_price < $regular_price) {
                     // Round up to the nearest two decimal places
-                    $rounded_price = ceil($plugin_calculated_discounted_price * 100) / 100;
+                    $rounded_price = round($plugin_calculated_discounted_price, wc_get_price_decimals());
                     $final_discounted_price_string = number_format($rounded_price, 2, '.', '');
                 }
             }
@@ -514,7 +515,7 @@ function dsync_get_discount_price_for_product($product_id) {
         $wc_sale_price = floatval($p->get_sale_price());
         $wc_regular_price = floatval($p->get_regular_price());
         if ($wc_sale_price > 0 && $wc_sale_price < $wc_regular_price) {
-            $rounded_price = ceil($wc_sale_price * 100) / 100;
+            $rounded_price = round($wc_sale_price, wc_get_price_decimals());
             $final_discounted_price_string = number_format($rounded_price, 2, '.', '');
         }
     }
@@ -539,26 +540,26 @@ function dsync_check_discount_for_on_sale($on_sale, $product) {
     if ($on_sale) {
         return $on_sale;
     }
-    
+
     // Check if the dynamic discount price has been set (which means it's on sale)
     $discount_price = get_post_meta($product->get_id(), '_discount_codes', true);
     if (!empty($discount_price)) {
         return true;
     }
-    
+
     return $on_sale;
 }
 
 // Add the admin menu page for debug interface
 add_action('admin_menu', DSYNC_PREFIX . 'add_debug_menu_page');
-function dsync_add_debug_menu_page(){
+function dsync_add_debug_menu_page() {
     add_menu_page(
         'Doofinder Sync Debug',
         'Doofinder Sync',
         'manage_options',
         'doofinder-sync-debug',
         DSYNC_PREFIX . 'render_debug_page',
-        'dashicons-search',          
+        'dashicons-search',
         30
     );
 }
@@ -567,90 +568,90 @@ function dsync_add_debug_menu_page(){
  * Renders the Admin Debug page content, including field mapping and product inspection tool.
  */
 function dsync_render_debug_page() {
-    ?>
+?>
     <div class="wrap">
-      <h1>Doofinder Sync - Meta Debug</h1>
-      <p>Use this tool to inspect the dynamic metadata values generated for your products.</p>
+        <h1>Doofinder Sync - Meta Debug</h1>
+        <p>Use this tool to inspect the dynamic metadata values generated for your products.</p>
 
-      <h2>Doofinder Field Mapping Reference</h2>
-      <p>Use these field names when configuring your Doofinder plugin mapping:</p>
-      <table class="widefat fixed" cellspacing="0" style="margin-bottom: 20px; max-width: 600px;">
-          <thead>
-              <tr>
-                  <th>Doofinder Attribute (Internal WordPress)</th>
-                  <th>Doofinder Field Name (Suggested Mapping)</th>
-              </tr>
-          </thead>
-          <tbody>
-              <tr>
-                  <td><code>_category_slugs</code></td>
-                  <td><code>category_slugs</code></td>
-              </tr>
-              <tr>
-                  <td><code>_tag_slugs</code></td>
-                  <td><code>tag_slugs</code></td>
-              </tr>
-              <tr>
-                  <td><code>_manufacturer_slugs</code></td>
-                  <td><code>manufacturer_slugs</code></td>
-              </tr>
-              <tr>
-                  <td><code>_brand_slugs</code></td>
-                  <td><code>brand_slugs</code></td>
-              </tr>
-              <tr>
-                  <td><code>_discount_codes</code></td> 
-                  <td><code>discount_price</code></td>
-              </tr>
-              <tr>
-                  <td><code>_pewc_has_extra_fields</code></td> 
-                  <td><code>pewc_has_extra_fields</code></td>
-              </tr>
-              <tr>
-                  <td><code>_product_class</code></td> 
-                  <td><code>product_class</code></td>
-              </tr>
-          </tbody>
-      </table>
+        <h2>Doofinder Field Mapping Reference</h2>
+        <p>Use these field names when configuring your Doofinder plugin mapping:</p>
+        <table class="widefat fixed" cellspacing="0" style="margin-bottom: 20px; max-width: 600px;">
+            <thead>
+                <tr>
+                    <th>Doofinder Attribute (Internal WordPress)</th>
+                    <th>Doofinder Field Name (Suggested Mapping)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code>_category_slugs</code></td>
+                    <td><code>category_slugs</code></td>
+                </tr>
+                <tr>
+                    <td><code>_tag_slugs</code></td>
+                    <td><code>tag_slugs</code></td>
+                </tr>
+                <tr>
+                    <td><code>_manufacturer_slugs</code></td>
+                    <td><code>manufacturer_slugs</code></td>
+                </tr>
+                <tr>
+                    <td><code>_brand_slugs</code></td>
+                    <td><code>brand_slugs</code></td>
+                </tr>
+                <tr>
+                    <td><code>_discount_codes</code></td>
+                    <td><code>discount_price</code></td>
+                </tr>
+                <tr>
+                    <td><code>_pewc_has_extra_fields</code></td>
+                    <td><code>pewc_has_extra_fields</code></td>
+                </tr>
+                <tr>
+                    <td><code>_product_class</code></td>
+                    <td><code>product_class</code></td>
+                </tr>
+            </tbody>
+        </table>
 
-      <hr>
+        <hr>
 
-      <h2>Inspect Product Meta</h2>
-      <form method="get">
-        <input type="hidden" name="page" value="doofinder-sync-debug">
-        <label for="dsync_pid">Product ID: </label> <input type="number" id="dsync_pid" name="pid" value="<?php echo esc_attr(isset($_GET['pid']) ? intval($_GET['pid']) : ''); ?>" style="width:80px;">
-        <?php submit_button('Inspect', 'primary', 'dsync_submit_inspect'); ?>
-      </form>
-      <?php
-      if (isset($_GET['pid']) && !empty($_GET['pid'])) {
-          $pid = intval($_GET['pid']);
-          $product = wc_get_product($pid);
-          if ($product) {
-              echo '<h3>Results for Product #'. esc_html($pid) .': ' . esc_html($product->get_name()) . '</h3>'; 
-              echo '<table class="widefat fixed" cellspacing="0"><thead>
+        <h2>Inspect Product Meta</h2>
+        <form method="get">
+            <input type="hidden" name="page" value="doofinder-sync-debug">
+            <label for="dsync_pid">Product ID: </label> <input type="number" id="dsync_pid" name="pid" value="<?php echo esc_attr(isset($_GET['pid']) ? intval($_GET['pid']) : ''); ?>" style="width:80px;">
+            <?php submit_button('Inspect', 'primary', 'dsync_submit_inspect'); ?>
+        </form>
+        <?php
+        if (isset($_GET['pid']) && !empty($_GET['pid'])) {
+            $pid = intval($_GET['pid']);
+            $product = wc_get_product($pid);
+            if ($product) {
+                echo '<h3>Results for Product #' . esc_html($pid) . ': ' . esc_html($product->get_name()) . '</h3>';
+                echo '<table class="widefat fixed" cellspacing="0"><thead>
                       <tr><th style="width: 30%;">Meta Key (Internal WordPress)</th><th>Computed Value</th></tr>
-                    </thead><tbody>'; 
-              foreach (dsync_dynamic_meta_config() as $meta_key => $opts) {
-                  $val = dsync_get_dynamic_meta_value($pid, $opts);
-                  echo '<tr><td>'. esc_html($meta_key) .'</td>
+                    </thead><tbody>';
+                foreach (dsync_dynamic_meta_config() as $meta_key => $opts) {
+                    $val = dsync_get_dynamic_meta_value($pid, $opts);
+                    echo '<tr><td>' . esc_html($meta_key) . '</td>
                             <td>';
-                  if (is_bool($val)) {
-                      echo $val ? 'true' : 'false';
-                  } elseif (is_array($val)) {
-                      echo nl2br(esc_html(print_r($val, true)));
-                  } else {
-                      echo nl2br(esc_html((string)$val));
-                  }
-                  echo '</td></tr>';
-              }
-              echo '</tbody></table>';
-          } else {
-              echo '<p><strong>Product not found with ID: ' . esc_html($pid) . '</strong></p>'; 
-          }
-      }
-      ?>
+                    if (is_bool($val)) {
+                        echo $val ? 'true' : 'false';
+                    } elseif (is_array($val)) {
+                        echo nl2br(esc_html(print_r($val, true)));
+                    } else {
+                        echo nl2br(esc_html((string)$val));
+                    }
+                    echo '</td></tr>';
+                }
+                echo '</tbody></table>';
+            } else {
+                echo '<p><strong>Product not found with ID: ' . esc_html($pid) . '</strong></p>';
+            }
+        }
+        ?>
     </div>
-    <?php
+<?php
 }
 
 /**
@@ -659,7 +660,7 @@ function dsync_render_debug_page() {
 function dsync_activate_plugin() {
     if (!class_exists('WooCommerce')) {
         deactivate_plugins(plugin_basename(__FILE__));
-        wp_die('Doofinder Sync requires WooCommerce to be installed and active. The plugin has been deactivated.'); 
+        wp_die('Doofinder Sync requires WooCommerce to be installed and active. The plugin has been deactivated.');
     }
 }
 register_activation_hook(__FILE__, DSYNC_PREFIX . 'activate_plugin');
@@ -668,31 +669,31 @@ register_activation_hook(__FILE__, DSYNC_PREFIX . 'activate_plugin');
  * Adds a script to fix potential price structure issues caused by certain themes/plugins.
  */
 function dsync_add_price_structure_fix() {
-    ?>
+?>
     <script>
-    jQuery(document).ready(function($) {
-        $('.price').each(function() {
-            var $price = $(this);
-            var $del = $price.find('del');
-            
-            // This entire block handles a specific price display issue (double-nested price tags)
-            if ($del.find('ins').length > 0) {
-                var originalPriceHTML = $del.find('ins .woocommerce-Price-amount').parent().html();
-                var currentPriceHTML = $price.find('del + ins .woocommerce-Price-amount').parent().html();
-                var originalPriceText = $del.find('ins .woocommerce-Price-amount').text();
-                var currentPriceText = $price.find('del + ins .woocommerce-Price-amount').text();
-                
-                var newHtml = '<del aria-hidden="true">' + originalPriceHTML + '</del> ';
-                newHtml += '<span class="screen-reader-text">Original price was: ' + originalPriceText + '.</span>';
-                newHtml += '<ins>' + currentPriceHTML + '</ins>';
-                newHtml += '<span class="screen-reader-text">Current price is: ' + currentPriceText + '.</span>';
-                
-                $price.html(newHtml);
-            }
+        jQuery(document).ready(function($) {
+            $('.price').each(function() {
+                var $price = $(this);
+                var $del = $price.find('del');
+
+                // This entire block handles a specific price display issue (double-nested price tags)
+                if ($del.find('ins').length > 0) {
+                    var originalPriceHTML = $del.find('ins .woocommerce-Price-amount').parent().html();
+                    var currentPriceHTML = $price.find('del + ins .woocommerce-Price-amount').parent().html();
+                    var originalPriceText = $del.find('ins .woocommerce-Price-amount').text();
+                    var currentPriceText = $price.find('del + ins .woocommerce-Price-amount').text();
+
+                    var newHtml = '<del aria-hidden="true">' + originalPriceHTML + '</del> ';
+                    newHtml += '<span class="screen-reader-text">Original price was: ' + originalPriceText + '.</span>';
+                    newHtml += '<ins>' + currentPriceHTML + '</ins>';
+                    newHtml += '<span class="screen-reader-text">Current price is: ' + currentPriceText + '.</span>';
+
+                    $price.html(newHtml);
+                }
+            });
         });
-    });
     </script>
-    <?php
+<?php
 }
 
 add_action('wp_footer', 'dsync_add_price_structure_fix');
